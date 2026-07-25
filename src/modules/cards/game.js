@@ -1,9 +1,11 @@
 import { LS } from '@core/storage.js';
 import { $, $$, escapeHtml, toast } from '@core/dom.js';
 import { shuffle, resolveAsset } from '@core/util.js';
+import { showScreen } from '@core/screens.js';
 import { playRecipe } from '@core/audio/sfx.js';
 import { speak } from '@core/audio/voice.js';
 import { CARDS_HOST, CARD_DECKS, CARDS_BALANCE } from '@content/cards.js';
+import { CHAR, SCENES } from '@content/otome/index.js';
 import { entryKey, attachWeights, learnedEntries, pickReview, applyRound, toWeights } from './srs.js';
 
 /** The Royal Gamble — speed memory matching at the Gambler Prince's table.
@@ -51,21 +53,77 @@ const srsKey = () => `cards:srs:${gameType}`;
 const bestKey = () => `cards:best:${gameType}`;
 
 /* ---- deck loading: union of every selected level ---- */
+const MANUAL_TRANSLATIONS = {
+  "～よう日(月よう日）": "día de la semana (よう日)",
+  "よう日": "día de la semana (よう日)",
+  "百円": "cien yenes",
+  "千円": "mil yenes",
+  "一万円": "diez mil yenes",
+  "入っています": "estar dentro / estar incluido",
+  "旅行中": "durante el viaje / de viaje",
+  "子ども用": "para niños",
+  "家庭料理": "comida casera / cocina casera",
+  "文型": "patrón de frase / estructura gramatical",
+  "もう一度": "una vez más / otra vez",
+  "～県（埼玉県）": "prefectura (～県)",
+  "果てしない": "infinito / sin fin",
+  "月": "lunes / luna / mes",
+  "火": "martes / fuego",
+  "水": "miércoles / agua",
+  "木": "jueves / árbol",
+  "金": "viernes / oro / dinero",
+  "土": "sábado / tierra"
+};
+
+function cleanString(str) {
+  if (!str) return "";
+  return str.replace(/[（）()]/g, "")
+            .replace(/[な|に|の|ます|る|う]$/, "")
+            .trim();
+}
+
 async function loadPool() {
-  await Promise.all(deckIds.map(async id => {
+  const allDecks = ["starter", "elementary1", "elementary2", "preintermediate", "intermediate1", "intermediate2"];
+  await Promise.all(allDecks.map(async id => {
     if (deckCache[id]) return;
     const res = await fetch(`./vocab/${id}.json`);
     if (!res.ok) throw new Error("deck fetch failed: " + id);
     deckCache[id] = await res.json();
   }));
+
+  const globalVocab = [];
+  allDecks.forEach(id => {
+    if (deckCache[id]) globalVocab.push(...deckCache[id].vocab);
+  });
+
+  const cleanVocab = globalVocab.map(v => ({
+    ...v,
+    cleanJa: cleanString(v.ja),
+    cleanKana: cleanString(v.kana)
+  }));
+
   const seen = new Set();
   const pool = [];
   for (const id of deckIds) {
     for (const e of (gameType === "kanji" ? deckCache[id].kanji : deckCache[id].vocab)) {
-      const k = entryKey(e);
+      let item = { ...e };
+      if (gameType === "kanji") {
+        const manual = MANUAL_TRANSLATIONS[e.ja] || MANUAL_TRANSLATIONS[cleanString(e.ja)];
+        if (manual) {
+          item.es = manual;
+        } else {
+          const cleanKJa = cleanString(e.ja.split(/[（(]/)[0]);
+          const cleanKKana = cleanString(e.kana.split(/[（(]/)[0]);
+          const match = globalVocab.find(v => v.ja === e.ja || v.kana === e.kana)
+            || cleanVocab.find(v => v.cleanJa === cleanKJa || v.cleanKana === cleanKKana)
+            || globalVocab.find(v => v.ja.includes(cleanKJa) || v.kana.includes(cleanKKana));
+          item.es = match ? match.es : "";
+        }
+      }
+      const k = entryKey(item);
       if (!seen.has(k)) {
         seen.add(k);
-        pool.push(e);
+        pool.push(item);
       }
     }
   }
@@ -83,14 +141,13 @@ function showPanel(name) {
 }
 
 export function openCards() {
-  $("#cards").classList.add("on");
   renderStart();
   showPanel("Start");
 }
 
 /** One-time content dressing: backdrop, dealer portraits, name plate. */
 function dressTable() {
-  if (CARDS_HOST.bg) $("#cards").style.setProperty("--cd-bg", `url('${resolveAsset(CARDS_HOST.bg)}')`);
+  if (CARDS_HOST.bg) $("#s-cards").style.setProperty("--cd-bg", `url('${resolveAsset(CARDS_HOST.bg)}')`);
   ["cdHostImg", "cdDealImg", "cdDealerImg", "cdOverImg"].forEach(id => {
     const img = $("#" + id);
     if (!img) return;
@@ -133,7 +190,7 @@ export function closeCards() {
     saveWeights();
   }
   G = null;
-  $("#cards").classList.remove("on");
+  showScreen("home");
 }
 
 /* ---- start screen ---- */
@@ -228,7 +285,7 @@ function cardFaceHtml(e) {
 function showReviewCard() {
   const e = G.reviewQueue[G.reviewIdx];
   $("#cdReviewCount").textContent = `Card ${G.reviewIdx + 1} of ${G.reviewQueue.length}`;
-  $("#cdReviewPrompt").textContent = gameType === "kanji" ? e.kana : e.es;
+  $("#cdReviewPrompt").textContent = gameType === "kanji" ? `${e.kana} · ${e.es}` : e.es;
   $("#cdReviewJa").innerHTML = cardFaceHtml(e);
   $("#cdReviewNext").textContent = G.reviewIdx === G.reviewQueue.length - 1 ? "TO THE TABLE ▶" : "NEXT CARD ▶";
   speak(e.kana);
@@ -300,6 +357,7 @@ function dealRound() {
         d.el.style.transition = "transform .6s cubic-bezier(.25,.8,.25,1)";
         d.el.style.transform = "translate(0,0)";
         d.el.classList.remove("face-down");
+        if (navigator.vibrate) navigator.vibrate(12); // gentle tap per card dealt
       }, i * 70);
     });
 
@@ -318,7 +376,7 @@ function makeCard({ p, i, side }) {
   const el = document.createElement("button");
   el.className = "cd-card " + (side === "top" ? "cd-prompt" : "cd-answer");
   const face = side === "top"
-    ? `<span class="cd-prompt-text">${escapeHtml(gameType === "kanji" ? p.kana : p.es)}</span>`
+    ? `<span class="cd-prompt-text">${escapeHtml(p.es)}</span>`
     : cardFaceHtml(p);
   el.innerHTML = `
     <span class="cd-inner">
@@ -419,7 +477,7 @@ function mismatch(a, b) {
   G.round.mismatchedKeys.add(entryKey(a.p));
   G.round.mismatchedKeys.add(entryKey(b.p));
   [a.el, b.el].forEach(el => el.classList.add("shake"));
-  if (navigator.vibrate) navigator.vibrate(40);
+  if (navigator.vibrate) navigator.vibrate([30, 20, 30]); // double pulse on match
   setTimeout(() => {
     [a.el, b.el].forEach(el => el.classList.remove("shake", "selected"));
     G.busy = false;
@@ -486,6 +544,13 @@ function gameOver() {
   SND.over();
   applyRoundWeights();
   saveWeights();
+  // Mini-round: skip the Over panel, go straight back to the scene maker
+  if (G.miniRoundDone) {
+    const cb = G.miniRoundDone;
+    G.miniRoundDone = null;
+    setTimeout(cb, 400);
+    return;
+  }
   $("#cdOverLine").textContent = G.chips >= 10 ? CARDS_HOST.lines.win : CARDS_HOST.lines.lose;
   $("#cdFinalChips").textContent = G.chips;
   $("#cdFinalPeak").textContent = G.peak;
@@ -502,7 +567,7 @@ function showLedger() {
     $("#cdLedgerLeft").textContent = pool.length - learned.length;
     $("#cdLedgerList").innerHTML = pool.map(e => {
       const isL = e.points !== null;
-      const sub = gameType === "kanji" ? e.kana : `${e.kana !== e.ja ? e.kana + " · " : ""}${e.es}`;
+      const sub = gameType === "kanji" ? `${e.kana} · ${e.es}` : `${e.kana !== e.ja ? e.kana + " · " : ""}${e.es}`;
       return `<div class="cd-ledger-row ${isL ? "won" : ""}">
         <div class="w"><span class="ja">${escapeHtml(e.ja)}</span><span class="sub">${escapeHtml(sub)}</span></div>
         <span class="badge ${isL ? "gold" : "ink"}">${isL ? e.points + " pts" : "🔒"}</span>
@@ -510,6 +575,96 @@ function showLedger() {
     }).join("");
     $("#cdLedgerModal").classList.add("on");
   });
+}
+
+/* ---- scene-maker mini-round: real table, no SRS start screen ---- */
+/**
+ * Launch a real card table round (full UI, timer, chips, animations)
+ * from the scene maker preview. Resolves onDone when the round ends.
+ * @param {string} deckId  - e.g. "starter"
+ * @param {function} onDone - called when the round is over so preview can continue
+ * @param {string} [charId] - optional character id to override the backdrop portrait
+ * @param {string} [bgId]   - optional scene id to override the backdrop image
+ */
+export async function playCardsMiniRound(deckId, onDone, charId, bgId) {
+  // Temporarily override which decks are loaded
+  const savedDeckIds = deckIds;
+  deckIds = [deckId];
+
+  let pool;
+  try {
+    pool = await loadPool();
+  } catch (e) {
+    toast("Couldn't load deck: " + deckId);
+    deckIds = savedDeckIds;
+    onDone();
+    return;
+  }
+  deckIds = savedDeckIds;
+
+  // Apply step background to the cards screen
+  const cardsEl = $("#s-cards");
+  if (bgId && cardsEl) {
+    const sc = SCENES[bgId];
+    if (sc) {
+      if (sc.img) {
+        cardsEl.style.setProperty("--cd-bg", `url('${resolveAsset(sc.img)}')`);
+      } else if (sc.bg) {
+        cardsEl.style.setProperty("--cd-bg", sc.bg);
+      }
+    }
+  } else if (CARDS_HOST.bg && cardsEl) {
+    cardsEl.style.setProperty("--cd-bg", `url('${resolveAsset(CARDS_HOST.bg)}')`);
+  }
+
+  // Apply step character portrait to all dealer/host image slots
+  const imgIds = ["cdHostImg", "cdDealImg", "cdDealerImg", "cdOverImg"];
+  if (charId && charId !== "none" && charId !== "n") {
+    let imgUrl = null;
+    if (charId === "teacher") {
+      imgUrl = resolveAsset("./sprites/teacher.png");
+    } else {
+      const ch = CHAR[charId];
+      if (ch && ch.sprites && ch.sprites.default) imgUrl = resolveAsset(ch.sprites.default);
+    }
+    imgIds.forEach(id => {
+      const img = $("#" + id);
+      if (!img) return;
+      if (imgUrl) { img.src = imgUrl; img.style.display = ""; }
+      else img.style.display = "none";
+    });
+  } else {
+    // restore default CARDS_HOST portrait
+    imgIds.forEach(id => {
+      const img = $("#" + id);
+      if (!img) return;
+      if (CARDS_HOST.img) { img.src = resolveAsset(CARDS_HOST.img); img.style.display = ""; }
+      else img.style.display = "none";
+    });
+  }
+
+  // Pick a small random session (4 pairs or less)
+  const handSize = Math.min(4, pool.length);
+  const session = shuffle(pool.slice()).slice(0, handSize);
+
+  G = {
+    mode: "mini",
+    pool,
+    session,
+    pairsOnTable: handSize,
+    chips: 0,
+    peak: 0,
+    round: null,
+    reviewQueue: [],
+    reviewIdx: 0,
+    busy: false,
+    sel: null,
+    miniRoundDone: onDone   // ← hook: gameOver() will call this immediately
+  };
+  $("#cdChips").textContent = "0";
+  renderChipTray($("#cdChipTray"), 0, false);
+  showPanel("Play");
+  dealRound();
 }
 
 /* ---- wiring ---- */
