@@ -7,68 +7,131 @@ export default {
     jp: "ガレス",
     title: "The Devoted Knight",
     tagline: "The Loyal Protector",
-    bio: "Your personal guard, who has loved you from afar. His vows, your shared past, your safety — that is his whole world.",
+    bio: "Your personal guard, who has loved you from afar. Past vows and present danger collide.",
     tone: ""
   },
 
-  /* edge-tts synthesis settings (used by the audio generator, not the browser) */
   voice: { ttsVoice: "ja-JP-KeitaNeural", rate: "-4%", dir: "knight" },
-
   sprites: { default: "./sprites/lucien.png", poses: {} },
-
   colors: { accent: "#6FBF9B", accent2: "#CDEBD9" },
-
   icon: "🛡️",
-  forms: ["ta","tai","apast","ate"],
+  forms: ["ta", "tai", "apast", "ate", "teiru"],
 
   yells: [
-    {jp:"下がって！私が盾になる！",en:"Stay back! I will be your shield!"},
-    {jp:"大丈夫、君なら書ける！",en:"It's alright — I know you can write it!"},
-    {jp:"あの日の誓いを思い出して！",en:"Remember the oath from that day!"}
+    { jp: "下がって！私が盾になる！", en: "Stay back! I will be your shield!" },
+    { jp: "大丈夫、君なら書ける！", en: "It's alright — I know you can write it!" },
+    { jp: "あの日の誓いを思い出して！", en: "Remember the oath from that day!" }
   ],
 
-  route: {
-    intro: [
-      {scene:"garden"},
-      {who:"n",say:"The old estate garden. Sir Gareth stands watch by the roses, as he has since you were both children."},
-      {who:"knight",say:"あの日、この庭で君に＿＿…ああ、いや。声に出ていたか。",en:"(He murmurs about the day he met you here…)"},
-      {quiz:{form:"ta",word:"あう",jp:"あの日、この庭で君に＿＿。",en:"That day, I met you in this garden. (会う → plain past)"}},
-      {who:"knight",say:"I swore an oath that day. Every word of it, I remember."},
-      {quiz:{form:"apast",word:"たのしい",jp:"あの夏は、本当に＿＿。",en:"That summer was truly fun. (楽しい → past)"}},
-      {scene:"night"},
-      {who:"knight",say:"…Forgive me. A knight should not say this. But if my facade must crack, let it crack honestly—"},
-      {quiz:{form:"tai",word:"いく",jp:"君とどこまでも＿＿。",en:"I want to go anywhere with you. (行く → want-to)"}},
-      {who:"knight",say:"You are… how do the poets chain their praises? Ah—"},
-      {quiz:{form:"ate",word:"おもしろい",jp:"君は＿＿、そして強い。",en:"You are fascinating, and strong. (面白い → te-form)"}}
-    ],
-    trouble: [
-      {scene:"storm"},
-      {who:"n",say:"Steel rings in the dark — masked assailants vault the garden wall, blades drawn at the knight's back!"},
-      {who:"knight",say:"背中は任せた！ Your spell-signs — light the garden, I'll do the rest!"},
-      {spell:0},
-      {who:"knight",say:"One more! For the oath!"},
-      {spell:1},
-      {who:"n",say:"The wards blaze. The assailants scatter into the night, and Gareth lowers his sword, breathing hard — watching only you."}
-    ],
-    endings: {
-      love: [
-        {scene:"rose"},
-        {who:"knight",say:"完璧だった。…もう、あの日の子どもじゃないんだな。",en:"That was perfect. …You're not the child from that day anymore."},
-        {who:"knight",say:"Then hear a new oath: not as your guard. As your own. 君を、愛している。"},
-        {who:"n",say:"💘 The Devoted Knight has fallen for you."}
-      ],
-      friend: [
-        {scene:"garden"},
-        {who:"knight",say:"You fought well. A few missteps — I'll drill you at dawn, same as always."},
-        {who:"knight",say:"It's… enough, for now. To stand beside you."},
-        {who:"n",say:"🤝 The Devoted Knight remains your steadfast friend."}
-      ],
-      fail: [
-        {scene:"night"},
-        {who:"knight",say:"…I couldn't protect you and the spell both. That's on me. But you weren't ready either."},
-        {who:"knight",say:"Train. Please. I can't lose you to a night like this."},
-        {who:"n",say:"💔 The Knight bows and withdraws. (He will grant you one more chance.)"}
+  episodes: [
+    {
+      id: "knight_ep1",
+      title: "The Rose Garden Oath",
+      summary: "An old childhood promise resurfaces when shadows stir beyond the estate wall.",
+      nodes: [
+        { scene: "garden" },
+        { who: "n", say: "Sir Gareth watches the roses by twilight, his hand resting on his hilt as it has since childhood." },
+        { who: "knight", say: "あの日、この庭で君に＿＿…いや、独り言だ。", en: "That day, I met you in this garden… no, just talking to myself." },
+        { quiz: { form: "ta", word: "あう", jp: "あの日、この庭で君に＿＿。", en: "That day, I met you in this garden. (会う → plain past)" } },
+        { quiz: { form: "apast", word: "たのしい", jp: "あの夏は、本当に＿＿。", en: "That summer was truly fun. (楽しい → past)" } },
+        {
+          choice: {
+            prompt: "Gareth pulls a faded green ribbon from his gauntlet. What do you say?",
+            en: "He has carried it for ten years.",
+            options: [
+              {
+                text: "まだ持っていたの？ありがとう。",
+                en: "You still kept it? Thank you.",
+                affection: 2,
+                flag: "knight_kept_ribbon",
+                reaction: [
+                  { who: "knight", say: "もちろんだ。これが俺の力の理由だからな。", en: "Of course. Because this is the reason for my strength." }
+                ]
+              },
+              {
+                text: "大切な約束だね。",
+                en: "It's an important promise.",
+                affection: 1,
+                reaction: [
+                  { who: "knight", say: "ああ。どんな夜でも、その約束だけは守る。", en: "Yeah. No matter the night, I'll keep that promise." }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      id: "knight_ep2",
+      title: "Steel in the Fog",
+      summary: "Assassins breach the outer gate—and Gareth is wounded shielding a secret letter.",
+      nodes: [
+        { scene: "storm" },
+        { who: "n", say: "Steel rings in the fog. Masked figures vault the wall, aiming straight for you." },
+        {
+          ifFlag: {
+            flag: "knight_kept_ribbon",
+            then: [
+              { who: "knight", say: "あのリボンに誓ったんだ。指一本触れさせない！", en: "I swore on that ribbon. I won't let them lay a finger on you!" }
+            ],
+            else: [
+              { who: "knight", say: "俺の後ろにいろ！何があっても守ってみせる！", en: "Stay behind me! I'll protect you no matter what!" }
+            ]
+          }
+        },
+        { spell: 0 },
+        { who: "knight", say: "くっ…肩をかすめたか。でも、まだ戦える！", en: "Tch… just a graze on my shoulder. I can still fight!" },
+        { quiz: { form: "tai", word: "いく", jp: "君とどこまでも＿＿。", en: "I want to go anywhere with you. (行く → want-to)" } },
+        {
+          choice: {
+            prompt: "A second attacker flanks him while he guards you.",
+            en: "Will you step forward or treat his wound?",
+            options: [
+              {
+                text: "一緒に戦う！背中を任せて。",
+                en: "I'll fight beside you! Trust me with your back.",
+                affection: 2,
+                flag: "knight_fought_beside",
+                reaction: [
+                  { who: "knight", say: "君は昔から勇敢だ…助かる！", en: "You've always been brave… that helps!" }
+                ]
+              },
+              {
+                text: "下がって、傷を手当てしよう！",
+                en: "Step back, let me tend that wound!",
+                affection: 1,
+                reaction: [
+                  { who: "knight", say: "優しいな…だが今は前を見ろ！", en: "So kind… but keep your eyes forward right now!" }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      id: "knight_ep3",
+      title: "Dawn's Vow",
+      summary: "Before the Knight Order, Gareth defies orders to stand by your side.",
+      nodes: [
+        { scene: "night" },
+        {
+          ifFlag: {
+            flag: "knight_fought_beside",
+            then: [
+              { who: "knight", say: "昨夜、背中を預け合えた時…もう迷いは消えた。", en: "Last night, when we trusted each other's backs… my hesitation vanished." }
+            ],
+            else: [
+              { who: "knight", say: "傷はもう大丈夫だ。今日、自分の気持ちに嘘はつかない。", en: "My wound is fine now. Today, I won't lie to my own heart." }
+            ]
+          }
+        },
+        { quiz: { form: "ate", word: "おもしろい", jp: "君は＿＿、そして強い。", en: "You are fascinating, and strong. (面白い → te-form)" } },
+        { spell: 1 },
+        { scene: "rose" },
+        { who: "knight", say: "もう主従じゃない。一人の男として、ずっとそばにいたい。", en: "Not as guard and ward anymore. As a man, I want to stay by your side." },
+        { quiz: { form: "teiru", word: "しんじる", jp: "俺はずっと君だけを＿＿。", en: "I have always believed only in you. (信じる → ongoing state)" } }
       ]
     }
-  }
+  ]
 };

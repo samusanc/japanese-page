@@ -1,10 +1,14 @@
 import { LS } from '@core/storage.js';
+import { state } from '@core/state.js';
+import { setLang } from '@core/settings.js';
+import { recordReview } from '@core/srs.js';
 import { $, $$, escapeHtml, toast } from '@core/dom.js';
 import { shuffle, resolveAsset } from '@core/util.js';
 import { showScreen } from '@core/screens.js';
 import { playRecipe } from '@core/audio/sfx.js';
 import { speak } from '@core/audio/voice.js';
 import { CARDS_HOST, CARD_DECKS, CARDS_BALANCE } from '@content/cards.js';
+import { CORE_500 } from '@content/vocab/core500.js';
 import { CHAR, SCENES } from '@content/otome/index.js';
 import { entryKey, attachWeights, learnedEntries, pickReview, applyRound, toWeights } from './srs.js';
 
@@ -43,9 +47,14 @@ const SND = {
 /* ---- module state ---- */
 let G = null;               // active run
 const deckCache = {};       // level id -> fetched json
-let deckIds = LS.get("cards:decks") || ["starter"];   // multi-select
+let deckIds = LS.get("cards:decks") || ["core500"];   // multi-select
 let gameType = LS.get("cards:type") || "vocab";      // "vocab" | "kanji"
 let furigana = LS.get("cards:furigana") !== false;    // normal = kanji + mini reading
+
+function glossOf(e) {
+  if (state.lang === "es") return e.es || e.en || "";
+  return e.en || e.es || "";
+}
 
 // SRS weights are shared across decks (entry keys are stable), so mixing
 // levels keeps your progress on every card.
@@ -83,8 +92,13 @@ function cleanString(str) {
 }
 
 async function loadPool() {
-  const allDecks = ["starter", "elementary1", "elementary2", "preintermediate", "intermediate1", "intermediate2"];
-  await Promise.all(allDecks.map(async id => {
+  const fileDecks = deckIds.filter(id => id !== "core500");
+  const needCrossRef = gameType === "kanji" && fileDecks.length > 0;
+  const toFetch = needCrossRef
+    ? ["starter", "elementary1", "elementary2", "preintermediate", "intermediate1", "intermediate2"]
+    : fileDecks;
+
+  await Promise.all(toFetch.map(async id => {
     if (deckCache[id]) return;
     const res = await fetch(`./vocab/${id}.json`);
     if (!res.ok) throw new Error("deck fetch failed: " + id);
@@ -92,7 +106,7 @@ async function loadPool() {
   }));
 
   const globalVocab = [];
-  allDecks.forEach(id => {
+  toFetch.forEach(id => {
     if (deckCache[id]) globalVocab.push(...deckCache[id].vocab);
   });
 
@@ -105,6 +119,17 @@ async function loadPool() {
   const seen = new Set();
   const pool = [];
   for (const id of deckIds) {
+    if (id === "core500") {
+      const list = gameType === "kanji"
+        ? CORE_500.filter(w => w.k !== w.r)
+        : CORE_500;
+      for (const w of list) {
+        const item = { id: w.id, ja: w.k, kana: w.r, en: w.en, es: w.es };
+        const k = entryKey(item);
+        if (!seen.has(k)) { seen.add(k); pool.push(item); }
+      }
+      continue;
+    }
     for (const e of (gameType === "kanji" ? deckCache[id].kanji : deckCache[id].vocab)) {
       let item = { ...e };
       if (gameType === "kanji") {
@@ -221,9 +246,15 @@ function renderStart() {
 
   $$("#cdType button").forEach(b => b.classList.toggle("on", b.dataset.t === gameType));
   const fw = $("#cdFuriWrap");
-  fw.style.display = gameType === "kanji" ? "none" : "";
+  fw.style.display = "flex";
+  $("#cdFuri").style.display = gameType === "kanji" ? "none" : "";
   $("#cdFuri").classList.toggle("on", furigana);
   $("#cdFuri").textContent = furigana ? "ふりがな ON" : "ふりがな OFF";
+  const langBtn = $("#cdLang");
+  if (langBtn) {
+    langBtn.classList.toggle("on", state.lang === "es");
+    langBtn.textContent = "Gloss: " + state.lang.toUpperCase();
+  }
 }
 
 /* ---- run lifecycle ---- */
@@ -285,7 +316,7 @@ function cardFaceHtml(e) {
 function showReviewCard() {
   const e = G.reviewQueue[G.reviewIdx];
   $("#cdReviewCount").textContent = `Card ${G.reviewIdx + 1} of ${G.reviewQueue.length}`;
-  $("#cdReviewPrompt").textContent = gameType === "kanji" ? `${e.kana} · ${e.es}` : e.es;
+  $("#cdReviewPrompt").textContent = gameType === "kanji" ? `${e.kana} · ${glossOf(e)}` : glossOf(e);
   $("#cdReviewJa").innerHTML = cardFaceHtml(e);
   $("#cdReviewNext").textContent = G.reviewIdx === G.reviewQueue.length - 1 ? "TO THE TABLE ▶" : "NEXT CARD ▶";
   speak(e.kana);
@@ -376,7 +407,7 @@ function makeCard({ p, i, side }) {
   const el = document.createElement("button");
   el.className = "cd-card " + (side === "top" ? "cd-prompt" : "cd-answer");
   const face = side === "top"
-    ? `<span class="cd-prompt-text">${escapeHtml(p.es)}</span>`
+    ? `<span class="cd-prompt-text">${escapeHtml(glossOf(p))}</span>`
     : cardFaceHtml(p);
   el.innerHTML = `
     <span class="cd-inner">
@@ -494,6 +525,15 @@ function chipFloat() {
 
 function applyRoundWeights() {
   if (!G || !G.round) return;
+  for (const p of G.round.pairs) {
+    if (!p.id) continue;
+    const k = entryKey(p);
+    if (G.round.matchedKeys.has(k)) {
+      recordReview("vocab:" + p.id, G.round.mismatchedKeys.has(k) ? "hard" : "good");
+    } else {
+      recordReview("vocab:" + p.id, "again");
+    }
+  }
   applyRound(G.pool, G.round.activeKeys, G.round.matchedKeys, G.round.mismatchedKeys);
   G.round = null;
 }
@@ -567,7 +607,7 @@ function showLedger() {
     $("#cdLedgerLeft").textContent = pool.length - learned.length;
     $("#cdLedgerList").innerHTML = pool.map(e => {
       const isL = e.points !== null;
-      const sub = gameType === "kanji" ? `${e.kana} · ${e.es}` : `${e.kana !== e.ja ? e.kana + " · " : ""}${e.es}`;
+      const sub = gameType === "kanji" ? `${e.kana} · ${glossOf(e)}` : `${e.kana !== e.ja ? e.kana + " · " : ""}${glossOf(e)}`;
       return `<div class="cd-ledger-row ${isL ? "won" : ""}">
         <div class="w"><span class="ja">${escapeHtml(e.ja)}</span><span class="sub">${escapeHtml(sub)}</span></div>
         <span class="badge ${isL ? "gold" : "ink"}">${isL ? e.points + " pts" : "🔒"}</span>
@@ -702,6 +742,11 @@ export function initGame() {
   $("#cdFuri").addEventListener("click", () => {
     furigana = !furigana;
     LS.set("cards:furigana", furigana);
+    renderStart();
+  });
+  const langBtn = $("#cdLang");
+  if (langBtn) langBtn.addEventListener("click", () => {
+    setLang(state.lang === "en" ? "es" : "en");
     renderStart();
   });
 

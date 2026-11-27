@@ -17,22 +17,22 @@ no framework, no TypeScript). Deployed to GitHub Pages by the Actions workflow.
 
 ```
 content/    PURE game data — imports nothing from src/, relative imports only
-            (so plain node scripts can load it). grammar/ (VERBS/ADJS/FORMS),
-            otome/ (characters/, scenes, teacher, audio registries),
+            (so plain node scripts can load it). vocab/core500.js (Core 500+
+            frequency-ranked words), grammar/ (VERBS/ADJS/FORMS),
+            otome/ (characters/ with 3-episode arcs, scenes, teacher, audio),
             balance.js (ALL gameplay numbers), theme.js, types.js (JSDoc schema),
             validate.js (runs at dev boot + in CI)
-src/core/   services: state, storage(LS), dom($,$$,toast), dates, util(rng),
-            bus (events), screens (registerScreen/showScreen — this is what
-            replaces cross-module imports), backend (Supabase + solo fallback),
-            daily (commitDailyScore/bumpStreak), results (shared result screen),
-            settings, log (dbg, ?debug=1-gated), audio/ (voice, sfx, engine, ui)
+src/core/   services: state, storage(LS), srs (unified SM-2 scheduler), dom($,$$,toast),
+            dates, util(rng), bus (events), screens (registerScreen/showScreen),
+            backend (Supabase + solo fallback), daily (commitDailyScore/bumpStreak),
+            results, settings, log (dbg, ?debug=1-gated), audio/ (voice, sfx, engine, ui)
 src/modules/  one folder per feature; each owns its index.js with init(),
             its .html fragment (?raw, injected at init) and its .css:
             conjugation (pure engine), kanji (writer/progress/daily/dictionary),
-            otome (VN engine: context/stage/scene player/quiz/spell/route/
-            training/srs), sprint (60s game; game.js is a pure state machine),
-            cards (Royal Gamble matching game; srs.js is pure), home, squad,
-            learn, practice
+            otome (episodic VN engine: context/stage/route/quiz/spell/training/srs),
+            sprint (60s game; game.js is a pure state machine),
+            cards (Royal Gamble matching game; srs.js + Core 500 EN/ES),
+            maker (?debug=1-gated custom scene builder), home, squad, learn, practice
 src/main.js composition root — the only file that imports every module
 public/     served verbatim: audio/, bg/, sprites/, kanji-data.js (classic
             script; ONLY src/modules/kanji/data.js reads its window globals)

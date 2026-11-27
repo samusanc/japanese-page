@@ -8,6 +8,13 @@ export const isDebugQuery =
 
 export function initSettings() {
   state.sndOn = LS.get("sound") !== false;
+  state.lang = LS.get("lang") || "en";
+}
+
+export function setLang(lang) {
+  state.lang = lang === "es" ? "es" : "en";
+  LS.set("lang", state.lang);
+  bus.emit("lang:changed", state.lang);
 }
 
 /** Toggle "infinite tries" debug mode (the squad-screen switch). */

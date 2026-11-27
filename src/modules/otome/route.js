@@ -4,36 +4,93 @@ import { $, escapeHtml } from '@core/dom.js';
 import { todayStr } from '@core/dates.js';
 import { hashStr, mulberry32, pick } from '@core/util.js';
 import { speak } from '@core/audio/voice.js';
+import { beep } from '@core/audio/sfx.js';
 import { playMusic, sfx, stopAllLoops } from '@core/audio/engine.js';
 import { bePostScore } from '@core/backend.js';
 import { bumpStreak, saveDayRec } from '@core/daily.js';
 import { showScreen } from '@core/screens.js';
 import { bus } from '@core/bus.js';
 import { kanjiList } from '@modules/kanji/data.js';
+import { FORM } from '@content/grammar/forms.js';
 import { ctx, vnCheck } from './context.js';
 import { TEACHER, CHAR } from '@content/otome/index.js';
-import { charState, setCharState } from './state.js';
+import { charState, setCharState, advanceEpisode, resetCharacterStory } from './state.js';
 import { applyScene, vnSpriteSet, vnSay, updHud, burstHearts } from './stage.js';
 import { vnQuiz } from './quiz.js';
 import { vnSpell, vnWatch, vnStep } from './spell.js';
+import { srsPickKanji } from './srs.js';
 import { LIVES, QUIZ_POINTS, DAY_CAPS, ROUTE_KANJI_LEVELS, OUTCOME_RULE } from './constants.js';
 
-/** Today's spell kanji for a character's route — one per configured JLPT level. */
+/** Route kanji: prioritizes due/learned SRS kanji so stories test cumulative retention. */
 export function routeKanji(ch) {
+  const srsPicked = srsPickKanji(ROUTE_KANJI_LEVELS.length);
+  if (srsPicked.length >= ROUTE_KANJI_LEVELS.length) return srsPicked;
   const rnd = mulberry32(hashStr(todayStr() + "::" + ch.id));
   return ROUTE_KANJI_LEVELS.map(lvl => pick(kanjiList().filter(k => k.l === lvl), rnd));
 }
 
-/* ---- scene-node player ----
-   Each handler owns one node kind (keyed by its discriminant field).
-   Adding a node kind = registerNode("kind", handler) + a typedef in
-   content/types.js + a NODE_KINDS entry in content/validate.js. */
+async function vnChoice(choice) {
+  vnCheck();
+  const vn = ctx.vn;
+  const chEl = $("#vnChoices");
+  const jpEl = $("#vnQuizJp");
+  jpEl.style.display = "none";
+  chEl.style.display = "";
+  $("#vnSprite").style.opacity = 0.85;
+  $("#vnName").style.display = "none";
+  $("#vnText").innerHTML = `${escapeHtml(choice.prompt)}${choice.en ? `<span class="en">${escapeHtml(choice.en)}</span>` : ""}`;
+  $("#vnNext").style.visibility = "hidden";
+
+  const picked = await new Promise(res => {
+    vn._res = res;
+    chEl.innerHTML = "";
+    choice.options.forEach((op, idx) => {
+      const b = document.createElement("button");
+      b.className = "choice";
+      b.style.fontSize = "14px";
+      b.style.padding = "12px 10px";
+      b.innerHTML = `${escapeHtml(op.text)}${op.en ? `<span style="display:block;font-size:11.5px;color:var(--ink2);margin-top:2px;">${escapeHtml(op.en)}</span>` : ""}`;
+      b.addEventListener("click", () => {
+        if (ctx.vn && ctx.vn._res) {
+          const r = ctx.vn._res;
+          ctx.vn._res = null;
+          r(idx);
+        }
+      });
+      chEl.appendChild(b);
+    });
+  });
+
+  vnCheck();
+  chEl.style.display = "none";
+  const opt = choice.options[picked];
+  if (!opt) return;
+  beep("ok");
+  if (opt.flag) vn.flags[opt.flag] = true;
+  if (typeof opt.affection === "number") vn.affectionDelta += opt.affection;
+  if (Array.isArray(opt.reaction) && opt.reaction.length) {
+    await playScenes(opt.reaction);
+  }
+}
+
+async function vnIfFlag(node) {
+  vnCheck();
+  const vn = ctx.vn;
+  const savedFlags = charState(vn.ch.id).flags || {};
+  const has = !!(vn.flags?.[node.flag] || savedFlags[node.flag]);
+  const branch = has ? node.then : (node.else || []);
+  if (branch.length) await playScenes(branch);
+}
+
+/* ---- scene-node player ---- */
 const nodeHandlers = {
   scene: n => applyScene(n.scene),
   sfx: n => sfx(n.sfx),
-  music: n => playMusic(n.music), // imperative mid-scene sting; scenes cover the common case
+  music: n => playMusic(n.music),
   quiz: n => vnQuiz(n.quiz),
   spell: n => vnSpell(n.spell),
+  choice: n => vnChoice(n.choice),
+  ifFlag: n => vnIfFlag(n.ifFlag),
   say: n => vnSay(n.who || "n", n.say, n.en),
   bg: n => {
     if (import.meta.env.DEV) console.warn("[otome] legacy {bg} node — use {scene}:", n.bg);
@@ -78,11 +135,9 @@ async function classroom() {
     await vnWatch(k);
     await vnStep(k, "trace");
   }
-
   for (const k of vn.kanji) {
     await vnStep(k, "recall");
   }
-
   await vnSay("teacher", T.done.replace("{CHAR}", ch.persona.name));
 }
 
@@ -95,10 +150,37 @@ function resetStage() {
   $("#vnEnding").classList.remove("on");
 }
 
-export async function startRoute(id) {
+function countInteractive(nodes) {
+  let total = 0;
+  for (const n of nodes || []) {
+    if (n.quiz || "spell" in n) total++;
+    if (n.ifFlag) {
+      total += Math.max(countInteractive(n.ifFlag.then), countInteractive(n.ifFlag.else));
+    }
+  }
+  return total;
+}
+
+export async function startRoute(id, forcedEpIdx = null) {
   const ch = CHAR[id];
+  const episodes = ch.episodes && ch.episodes.length ? ch.episodes : null;
+  const saved = charState(id);
+
+  // If the full arc was completed and no specific episode requested, start at last or replay Ep 1
+  let epIdx = 0;
+  if (episodes) {
+    epIdx = forcedEpIdx !== null
+      ? Math.max(0, Math.min(episodes.length - 1, forcedEpIdx))
+      : ((saved.ep || 0) >= episodes.length ? 0 : (saved.ep || 0));
+    if (forcedEpIdx === null && (saved.ep || 0) >= episodes.length) {
+      resetCharacterStory(id);
+    }
+  }
+
   ctx.vn = {
     ch,
+    episodes,
+    epIdx,
     kanji: routeKanji(ch),
     fails: 0,
     lives: LIVES,
@@ -107,7 +189,10 @@ export async function startRoute(id) {
     wPts: 0,
     quit: false,
     yellIdx: 0,
-    stage: "class",
+    stage: episodes ? "story" : "class",
+    flags: Object.assign({}, saved.flags || {}),
+    affectionDelta: 0,
+    learned: { words: [], kanji: [] },
     _tap: null,
     _res: null
   };
@@ -118,27 +203,49 @@ export async function startRoute(id) {
   applyScene("academy");
 
   try {
-    await classroom();
-    ctx.vn.stage = "story";
-    await playScenes(ch.route.intro);
-    ctx.vn.stage = "battle";
-    await playScenes(ch.route.trouble);
-    await finishRoute();
+    if (episodes) {
+      const ep = episodes[epIdx];
+      await vnSay("n", `✦ Episode ${epIdx + 1} of ${episodes.length}: ${ep.title} — ${ep.summary}`);
+      await playScenes(ep.nodes);
+      await finishEpisode();
+    } else {
+      await classroom();
+      ctx.vn.stage = "story";
+      await playScenes(ch.route.intro);
+      ctx.vn.stage = "battle";
+      await playScenes(ch.route.trouble);
+      await finishRoute();
+    }
   } catch (e) {
     if (e !== "quit") console.error(e);
   }
 }
 
 export function outcomeOf(v) {
+  if (v.episodes) {
+    const ep = v.episodes[v.epIdx];
+    const total = Math.max(1, countInteractive(ep.nodes));
+    return OUTCOME_RULE(v.fails, total);
+  }
   const quizzes = v.ch.route.intro.filter(n => n.quiz).length;
   const spells = v.ch.route.trouble.filter(n => "spell" in n).length;
   return OUTCOME_RULE(v.fails, quizzes + spells);
 }
 
 export function applyOutcome(v, outcome) {
-  const cur = charState(v.ch.id).st;
-  const st = outcome === "love" ? "love" : outcome === "friend" ? "friend" : (cur === "bw" ? "sealed" : "bw");
-  setCharState(v.ch.id, { st, played: todayStr() });
+  if (v.episodes) {
+    advanceEpisode(v.ch.id, {
+      epIdx: v.epIdx,
+      totalEps: v.episodes.length,
+      outcome,
+      affectionDelta: v.affectionDelta,
+      flags: v.flags
+    });
+  } else {
+    const cur = charState(v.ch.id).st;
+    const st = outcome === "love" ? "love" : outcome === "friend" ? "friend" : (cur === "bw" ? "sealed" : "bw");
+    setCharState(v.ch.id, { st, played: todayStr() });
+  }
 
   const stx = LS.get("stats") || { r: 0, w: 0 };
   stx.r += Math.round(v.gPts / QUIZ_POINTS);
@@ -156,7 +263,42 @@ export function applyOutcome(v, outcome) {
     bePostScore("kanji", state.dayRec.kB);
   }
   bus.emit("daily:committed", { kind: "otome" });
-  return st;
+  return charState(v.ch.id).st;
+}
+
+async function finishEpisode() {
+  const v = ctx.vn;
+  const outcome = outcomeOf(v);
+  const st = applyOutcome(v, outcome);
+  const ep = v.episodes[v.epIdx];
+  const hasNext = outcome !== "fail" && (v.epIdx + 1) < v.episodes.length;
+  const finishedArc = outcome !== "fail" && !hasNext;
+
+  const badge = outcome === "fail"
+    ? { t: "💔 Episode Setback", c: "var(--shu)" }
+    : (finishedArc
+        ? (st === "love" ? { t: "💘 Arc Complete — Devoted!", c: "var(--rose)" } : { t: "🤝 Arc Complete — Trusted Ally", c: "var(--vio)" })
+        : { t: `✦ Episode ${v.epIdx + 1} Cleared`, c: "var(--gold)" });
+
+  const learnedList = v.learned.words.map(w =>
+    `<div style="font-size:12px;color:${w.right ? 'var(--matcha)' : 'var(--shu)'};">${w.right ? '✓' : '✕'} ${escapeHtml(w.k)} → <b>${escapeHtml(w.ans)}</b> (${escapeHtml(FORM[w.form]?.jp || w.form)})</div>`
+  ).join("");
+
+  const img = v.ch.sprites.default;
+  $("#vnEndCard").innerHTML = `
+    <div style="font-size:44px;">${img ? `<img src="${img}" style="height:80px;border-radius:16px;${outcome === "fail" ? "filter:grayscale(1);" : ""}">` : v.ch.icon}</div>
+    <div class="big-oc" style="color:${badge.c}">${badge.t}</div>
+    <p class="sub" style="margin-bottom:8px;">${escapeHtml(v.ch.persona.name)} · Ep ${v.epIdx + 1}: ${escapeHtml(ep.title)}</p>
+    ${learnedList ? `<div style="text-align:left;background:rgba(255,255,255,0.04);border-radius:10px;padding:8px 10px;margin:8px 0;">${learnedList}</div>` : ""}
+    <div class="res-score" style="padding:0 0 10px;"><div class="n" style="font-size:38px;">${v.score}</div><div class="k">grammar +${v.gPts} · writing +${v.wPts}</div></div>
+    ${hasNext ? `<button class="btn gold" id="vnNextEpBtn" style="margin-bottom:8px;">Continue to Episode ${v.epIdx + 2} ▶</button>` : ""}
+    <button class="btn" id="vnEndBtn">Return to the Academy ✦</button>`;
+
+  $("#vnEnding").classList.add("on");
+  if (finishedArc && st === "love") burstHearts();
+  playMusic(null);
+  $("#vnNextEpBtn")?.addEventListener("click", () => startRoute(v.ch.id, v.epIdx + 1));
+  $("#vnEndBtn").addEventListener("click", () => closeVN());
 }
 
 async function finishRoute() {
@@ -172,7 +314,7 @@ async function finishRoute() {
   const img = v.ch.sprites.default;
   $("#vnEndCard").innerHTML = `
     <div style="font-size:44px;">${img ? `<img src="${img}" style="height:80px;border-radius:16px;${outcome === "fail" ? "filter:grayscale(1);" : ""}">` : v.ch.icon}</div>
-    <div class="big-oc" style="color:${oc.t}">${oc.t}</div>
+    <div class="big-oc" style="color:${oc.c}">${oc.t}</div>
     <p class="sub" style="margin-bottom:12px;">${escapeHtml(v.ch.persona.name)} · fails: ${v.fails} · grammar +${v.gPts} · writing +${v.wPts}</p>
     <div class="res-score" style="padding:0 0 10px;"><div class="n" style="font-size:44px;">${v.score}</div><div class="k">route score</div></div>
     <button class="btn" id="vnEndBtn">Return to the Academy ✦</button>`;

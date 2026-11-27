@@ -8,6 +8,7 @@ export const state = {
   G: null,
   KG: null,
   sndOn: true,
+  lang: "en",
   beReady: false,
   beError: "",
   sb: null,

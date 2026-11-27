@@ -4,6 +4,7 @@ import { $, escapeHtml, toast } from '@core/dom.js';
 import { beep } from '@core/audio/sfx.js';
 import { spkBtn } from '@core/audio/ui.js';
 import { commitDailyScore, saveDayRec } from '@core/daily.js';
+import { recordReview } from '@core/srs.js';
 import { showResults } from '@core/results.js';
 import { showScreen } from '@core/screens.js';
 import { FORM, TYPE_LABEL } from '@content/grammar/forms.js';
@@ -112,6 +113,7 @@ function onAnswer(btn, picked) {
   if (!g || locked) return;
   locked = true;
   const { right, pts, q } = answerCurrent(g, picked);
+  recordReview(`conj:${q.item.id || q.item.r}:${q.fid}`, right ? "good" : "again");
 
   [...$("#sprChoices").children].forEach(b => {
     b.disabled = true;

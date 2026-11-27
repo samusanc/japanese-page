@@ -23,6 +23,11 @@ export function teToTa(te) {
 
 export function vconj(r, t, f, iku) {
   if (f === "dict") return r;
+  if (f === "teiru") return vconj(r, t, "te", iku) + "いる";
+  if (f === "temiru") return vconj(r, t, "te", iku) + "みる";
+  if (f === "masen") return vconj(r, t, "masu", iku).slice(0, -2) + "ません";
+  if (f === "mashita") return vconj(r, t, "masu", iku).slice(0, -2) + "ました";
+  if (f === "naide") return vconj(r, t, "nai", iku) + "で";
   const last = r.slice(-1), stem = r.slice(0, -1);
   if (t === "s") {
     const b = r.slice(0, -2);
@@ -37,6 +42,7 @@ export function vconj(r, t, f, iku) {
     const M = { te: stem + "て", ta: stem + "た", nai: stem + "ない", masu: stem + "ます", tai: stem + "たい", pot: stem + "られる", vol: stem + "よう", ba: stem + "れば", tara: stem + "たら", imp: stem + "ろ", pass: stem + "られる", caus: stem + "させる" };
     return M[f];
   }
+  if (r === "ある" && f === "nai") return "ない";
   switch (f) {
     case "te": return godanTe(r, iku);
     case "ta": return teToTa(godanTe(r, iku));
@@ -75,6 +81,33 @@ export function verbDistractors(item, fid, correct) {
     add(vconj(r, item.t, "te"));
     add(vconj(r, item.t, "nai"));
     add(vconj(r, item.t, "ta"));
+    return [...out];
+  }
+  if (fid === "teiru") {
+    verbDistractors(item, "te", vconj(r, item.t, "te", item.x)).forEach(d => add(d + "いる"));
+    add(vconj(r, item.t, "te", item.x) + "る");
+    add(vconj(r, item.t, "masu", item.x).slice(0, -2) + "ている");
+    return [...out];
+  }
+  if (fid === "temiru") {
+    verbDistractors(item, "te", vconj(r, item.t, "te", item.x)).forEach(d => add(d + "みる"));
+    add(vconj(r, item.t, "te", item.x) + "いる");
+    add(vconj(r, item.t, "masu", item.x).slice(0, -2) + "てみる");
+    return [...out];
+  }
+  if (fid === "masen" || fid === "mashita") {
+    const suf = fid === "masen" ? "ません" : "ました";
+    verbDistractors(item, "masu", vconj(r, item.t, "masu", item.x)).forEach(d => add(d.slice(0, -2) + suf));
+    add(vconj(r, item.t, "masu", item.x).slice(0, -2) + (fid === "masen" ? "ました" : "ません"));
+    return [...out];
+  }
+  if (fid === "naide") {
+    verbDistractors(item, "nai", vconj(r, item.t, "nai", item.x)).forEach(d => add(d + "で"));
+    add(vconj(r, item.t, "te", item.x) + "ない");
+    return [...out];
+  }
+  if (r === "ある" && fid === "nai") {
+    add("あらない"); add("ありない"); add("あない");
     return [...out];
   }
   const naive = { te: "て", ta: "た", nai: "ない", masu: "ます", tai: "たい", pot: "られる", vol: "よう", ba: "れば", tara: "たら", imp: "ろ", pass: "られる", caus: "させる" };

@@ -1,35 +1,83 @@
-      <h1 class="hub-title">Training <em>· 修練の間</em></h1>
-      <p class="sub" style="margin-bottom:14px;">The Archduke expects perfection. Drill in the practice hall — the arcana remembers what you forget, and brings it back at the right moment. ✦</p>
+      <h1 class="hub-title">Study &amp; Drill <em>· 修練の間</em></h1>
+      <p class="sub" style="margin-bottom:14px;">Unified spaced repetition across Core 500 vocabulary, verb/adjective conjugations, and kanji recall. ✦</p>
 
       <div class="card">
-        <div class="eyebrow">⚔ Spell-sign training · Kanji</div>
-        <p class="sub" style="margin-bottom:12px;">Cast signs from memory, spell-circle and all. <b style="color:var(--gold)">✦ Weakest</b> uses spaced repetition to summon the kanji you're about to forget.</p>
-        <div class="seg" id="ktCount"><button data-n="5" class="on">5 signs</button><button data-n="10">10</button><button data-n="20">20</button></div>
-        <div class="seg" id="ktSrc"><button data-l="" class="on">✦ Weakest</button><button data-l="5">N5</button><button data-l="4">N4</button></div>
-        <button class="btn gold" id="btnTrainK">Enter the practice hall ▶</button>
+        <div class="eyebrow">✦ Daily SRS Review · Core 500 + Grammar</div>
+        <div class="pr-srs-row">
+          <div class="pr-stat"><div class="n" id="prDueCount">0</div><div class="l">Due Now</div></div>
+          <div class="pr-stat"><div class="n" id="prMasteredCount">0</div><div class="l">Mastered</div></div>
+          <div class="pr-stat"><div class="n" id="prTotalCore">500+</div><div class="l">Core Pool</div></div>
+        </div>
+        <div class="seg" id="prSrsTier">
+          <button data-t="1" class="on">Tier 1 (Top 100)</button>
+          <button data-t="2">Tier 1–2</button>
+          <button data-t="5">All Core</button>
+        </div>
+        <div class="seg" id="prSrsInput">
+          <button data-m="choice" class="on">Multiple Choice</button>
+          <button data-m="type">Type Recall</button>
+        </div>
+        <button class="btn gold" id="btnSrsReview">Start SRS Review ▶</button>
       </div>
 
       <div class="card">
-        <div class="eyebrow">📜 Declaration simulator · Grammar</div>
-        <p class="sub" style="margin-bottom:12px;">Re-live the court's own lines and answer with the exact form each noble would use. Leave every form unselected and the arcana picks your weakest.</p>
-        <div class="seg" id="ftCount"><button data-n="5" class="on">5 lines</button><button data-n="10">10</button><button data-n="15">15</button></div>
+        <div class="eyebrow">⚡ Conjugation Drill · Core Verbs &amp; Adj</div>
+        <p class="sub" style="margin-bottom:12px;">Untimed SRS-weighted drill over all Core verbs &amp; adjectives, with rules and audio after every answer.</p>
         <div class="sect-label">Verb forms</div>
         <div class="chips" id="chipsVerb"></div>
         <div class="sect-label">Adjective forms</div>
         <div class="chips" id="chipsAdj"></div>
-        <div style="height:14px"></div>
-        <button class="btn gold" id="btnTrainF">Begin declarations ▶</button>
-      </div>
-
-      <div class="card">
-        <div class="eyebrow">⚡ Classic drill</div>
-        <p class="sub" style="margin-bottom:12px;">Untimed multiple choice on the forms selected above, with the full rule after every answer.</p>
-        <div class="sect-label">How many questions</div>
+        <div class="sect-label">Questions &amp; input</div>
         <div class="chips" id="chipsLen">
           <button class="chip" data-len="10">10</button>
           <button class="chip on" data-len="15">15</button>
           <button class="chip" data-len="25">25</button>
         </div>
-        <div style="height:14px"></div>
-        <button class="btn" id="btnPractice">Start drilling ▶</button>
+        <div class="seg" id="prDrillMode" style="margin-top:10px;">
+          <button data-m="choice" class="on">4 Choices</button>
+          <button data-m="type">Type Kana</button>
+        </div>
+        <div style="height:12px"></div>
+        <button class="btn" id="btnPractice">Start conjugation drill ▶</button>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">⚔ Spell-sign training · Kanji</div>
+        <p class="sub" style="margin-bottom:12px;">Cast signs from memory. <b style="color:var(--gold)">✦ Weakest</b> uses spaced repetition to summon kanji that are due.</p>
+        <div class="seg" id="ktCount"><button data-n="5" class="on">5 signs</button><button data-n="10">10</button><button data-n="20">20</button></div>
+        <div class="seg" id="ktSrc"><button data-l="" class="on">✦ Weakest</button><button data-l="5">N5</button><button data-l="4">N4</button></div>
+        <button class="btn gold" id="btnTrainK">Enter kanji practice ▶</button>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">📜 Court declarations · Story sentences</div>
+        <p class="sub" style="margin-bottom:12px;">Practice the exact lines spoken by the academy characters.</p>
+        <div class="seg" id="ftCount"><button data-n="5" class="on">5 lines</button><button data-n="10">10</button><button data-n="15">15</button></div>
+        <button class="btn" id="btnTrainF">Begin declarations ▶</button>
+      </div>
+
+      <div id="prOverlay" class="overlay">
+        <div class="g-top">
+          <button class="g-quit" id="prQuit" aria-label="quit">✕</button>
+          <div class="timerwrap"><div id="prBar" style="width:0%"></div></div>
+          <div class="g-score" id="prProg">0/0</div>
+        </div>
+        <div class="g-body">
+          <div class="qcard">
+            <div class="q-form" id="prForm"></div>
+            <div class="q-form-en" id="prFormEn"></div>
+            <div class="q-word" id="prWord"></div>
+            <div class="q-kana" id="prKana"></div>
+            <div class="q-mean" id="prMean"></div>
+            <div class="q-type"><span class="badge ink" id="prType"></span></div>
+            <div class="explain" id="prExplain" style="display:none;"></div>
+          </div>
+          <div class="choices" id="prChoices"></div>
+          <div class="pr-input-wrap" id="prTypeWrap" style="display:none;">
+            <input id="prInput" class="pr-input" type="text" placeholder="Type hiragana or romaji (e.g. tabeta)" autocomplete="off" autocapitalize="none" spellcheck="false">
+            <div class="pr-preview" id="prPreview"></div>
+            <button class="btn gold" id="prSubmit">Check Answer ✓</button>
+          </div>
+          <button class="btn" id="prNext" style="display:none;margin-top:10px;">Next ▶</button>
+        </div>
       </div>
