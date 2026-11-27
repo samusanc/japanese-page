@@ -8,6 +8,8 @@ import { getStreak } from '@core/daily.js';
 import { fetchBoard } from '@core/backend.js';
 import { registerScreen, showScreen } from '@core/screens.js';
 import { bus } from '@core/bus.js';
+import { srsStats, loadSrs } from '@core/srs.js';
+import { CORE_500 } from '@content/vocab/core500.js';
 import { FORM } from '@content/grammar/forms.js';
 import { dailySeedForms } from '@modules/conjugation/daily-forms.js';
 import { dailyKanjiSet } from '@modules/kanji/daily-set.js';
@@ -61,6 +63,16 @@ export function renderHome() {
   renderStatsStrip();
   renderMiniBoard();
   renderCompanions();
+  renderSrsPill();
+}
+
+function renderSrsPill() {
+  const el = $("#homeSrsSummary");
+  if (!el) return;
+  const vocabKeys = CORE_500.map(w => "vocab:" + w.id);
+  const conjKeys = Object.keys(loadSrs()).filter(k => k.startsWith("conj:"));
+  const st = srsStats([...vocabKeys, ...conjKeys]);
+  el.textContent = `Core SRS: ${st.due} due · ${st.mastered}/${CORE_500.length}`;
 }
 
 /** Fill the character slices with today's roster + romance status. */
@@ -103,10 +115,13 @@ function renderCompanions() {
 
     const ctaEl = slice.querySelector(".slice-cta");
     if (ctaEl) {
-      if (cs.st === "love") ctaEl.textContent = "💘 Yours";
-      else if (cs.st === "friend") ctaEl.textContent = "🤝 Friend";
-      else if (cs.st === "bw") ctaEl.textContent = "Retry ✦";
-      else ctaEl.textContent = "Begin ›";
+      const totalEps = ch.episodes?.length || 1;
+      const curEp = Math.min(totalEps, (cs.ep || 0) + 1);
+      if (cs.st === "love") ctaEl.textContent = "💘 Arc Complete · Replay";
+      else if (cs.st === "friend") ctaEl.textContent = "🤝 Arc Complete · Replay";
+      else if (cs.st === "bw") ctaEl.textContent = `Ep ${curEp}/${totalEps} · Retry ✦`;
+      else if (cs.ep > 0) ctaEl.textContent = `Ep ${curEp}/${totalEps} · Continue ›`;
+      else ctaEl.textContent = ch.episodes ? `Ep 1/${totalEps} · Begin ›` : "Begin ›";
     }
   });
 }
@@ -148,6 +163,7 @@ export function init() {
   bus.on("daily:committed", renderHome);
   bus.on("profile:changed", renderHome);
   bus.on("debug:changed", renderHome);
+  bus.on("srs:updated", renderSrsPill);
 
   $$("[data-char]").forEach(slice => {
     slice.addEventListener("click", (e) => {
@@ -197,6 +213,7 @@ export function init() {
   const gg = $("#goGroup");
   if (gg) gg.addEventListener("click", () => showScreen("group"));
 
+  $("#btnHomeSrs")?.addEventListener("click", () => showScreen("practice"));
   $("#btnKanjiDaily").addEventListener("click", startKanjiDaily);
   $("#btnDaily").addEventListener("click", startSprint);
 }

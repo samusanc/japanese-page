@@ -6,7 +6,7 @@ import { LS } from '@core/storage.js';
 import { $, $$, escapeHtml, toast } from '@core/dom.js';
 import { beSaveProfile, bePostScore, fetchBoard } from '@core/backend.js';
 import { registerScreen } from '@core/screens.js';
-import { setDebugMode } from '@core/settings.js';
+import { setDebugMode, setLang, isDebugQuery } from '@core/settings.js';
 import { bus } from '@core/bus.js';
 import { lbRow } from './board.js';
 
@@ -29,6 +29,10 @@ export async function renderGroup() {
   $("#pAva").textContent = state.profile?.e || "🦊";
 
   renderDebugBtn();
+  const dbgRow = $("#debugRow");
+  if (dbgRow) dbgRow.style.display = isDebugQuery ? "flex" : "none";
+  const blang = $("#btnToggleLang");
+  if (blang) blang.textContent = state.lang.toUpperCase();
 
   if (!(state.beReady && state.profile?.g)) return;
   $("#myCode").textContent = state.profile.g;
@@ -172,6 +176,13 @@ export function init() {
     setDebugMode(!state.debugMode);
     renderDebugBtn();
     toast(state.debugMode ? "Debug mode: Infinite Tries active!" : "Debug mode: Disabled");
+  });
+
+  const blang = $("#btnToggleLang");
+  if (blang) blang.addEventListener("click", () => {
+    setLang(state.lang === "en" ? "es" : "en");
+    blang.textContent = state.lang.toUpperCase();
+    toast("Vocabulary language: " + state.lang.toUpperCase());
   });
 
   const og = $("#onbGo");

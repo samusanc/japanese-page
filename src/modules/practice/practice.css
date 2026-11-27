@@ -1,0 +1,69 @@
+/* Drill / Study hub styles & overlay */
+.pr-srs-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.pr-stat {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  padding: 9px 6px;
+  text-align: center;
+}
+.pr-stat .n {
+  font-family: var(--disp);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--gold);
+}
+.pr-stat .l {
+  font-size: 10px;
+  color: var(--ink3);
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.pr-input-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.pr-input {
+  width: 100%;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  background: rgba(13, 10, 26, 0.85);
+  color: var(--ink);
+  font-family: var(--jp);
+  font-size: 18px;
+  text-align: center;
+}
+.pr-input:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+.pr-preview {
+  text-align: center;
+  min-height: 20px;
+  font-size: 14px;
+  color: var(--gold);
+  font-family: var(--jp);
+}
+.pr-grade-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pr-ex {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--glass-border);
+  font-size: 12.5px;
+  color: var(--ink2);
+  line-height: 1.5;
+}

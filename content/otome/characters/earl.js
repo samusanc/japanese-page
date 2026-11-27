@@ -7,68 +7,132 @@ export default {
     jp: "カシウス",
     title: "The Arrogant Earl",
     tagline: "The Tsundere Rival",
-    bio: "A wealthy, prideful noble of a rival house. Constantly flustered by you, hiding every blush behind haughty commands.",
+    bio: "A wealthy, prideful rival noble whose sharp tongue hides fierce loyalty—and a fragile house secret.",
     tone: ""
   },
 
-  /* edge-tts synthesis settings (used by the audio generator, not the browser) */
   voice: { ttsVoice: "ja-JP-KeitaNeural", rate: "-8%", dir: "earl" },
-
   sprites: { default: "./sprites/tyril.png", poses: {} },
-
   colors: { accent: "#E0577E", accent2: "#F8CBD8" },
-
   icon: "🎩",
-  forms: ["nai","imp","apneg","aadv"],
+  forms: ["nai", "imp", "apneg", "aadv", "masen"],
 
   yells: [
-    {jp:"ば、バカ！そうじゃない！",en:"Y-you fool! Not like that!"},
-    {jp:"べ、別に心配してないんだからな！",en:"I-it's not like I'm worried about you!"},
-    {jp:"僕の前で恥をかかせるな！",en:"Don't embarrass me in front of everyone!"}
+    { jp: "ば、バカ！そうじゃない！", en: "Y-you fool! Not like that!" },
+    { jp: "べ、別に心配してないんだからな！", en: "I-it's not like I'm worried about you!" },
+    { jp: "僕の前で恥をかかせるな！", en: "Don't embarrass me in front of everyone!" }
   ],
 
-  route: {
-    intro: [
-      {scene:"ballroom"},
-      {who:"n",say:"The rival house's salon. Earl Cassius pointedly does not look at you. He has been pointedly not looking for ten straight minutes."},
-      {who:"earl",say:"な、なんだ、その顔は。",en:"W-what's with that look?"},
-      {quiz:{form:"nai",word:"みる",jp:"き、君なんか＿＿！",en:"I-I'm not looking at you or anything! (見る → plain negative)"}},
-      {who:"earl",say:"Hmph. Since you're here, you may as well be useful—"},
-      {quiz:{form:"imp",word:"まつ",jp:"おい、どこへ行く。＿＿！",en:"Hey, where are you going? Wait! (待つ → imperative)"}},
-      {scene:"garden"},
-      {who:"earl",say:"…About the carriage ride last week. Don't misunderstand."},
-      {quiz:{form:"apneg",word:"たのしい",jp:"あの旅は、べつに＿＿…！",en:"That trip wasn't even fun…! (楽しい → past negative)"}},
-      {who:"earl",say:"(His ears are bright red.) Enough! People are staring—"},
-      {quiz:{form:"aadv",word:"はやい",jp:"＿＿歩け！",en:"Walk faster! (早い → adverb)"}}
-    ],
-    trouble: [
-      {scene:"storm"},
-      {who:"n",say:"A rival house's hex snakes across the salon floor — vines of black glass, coiling toward the Earl's ankles!"},
-      {who:"earl",say:"く…！ 助けなんて要らな—— いや、要る！早く！",en:"I don't need help— fine, I NEED IT, hurry!"},
-      {spell:0},
-      {who:"earl",say:"The second sign, NOW! …p-please."},
-      {spell:1},
-      {who:"n",say:"The hex shatters into harmless petals. Cassius straightens his cravat as if nothing happened. His hands are shaking slightly."}
-    ],
-    endings: {
-      love: [
-        {scene:"rose"},
-        {who:"earl",say:"か、完璧だったな。当然だ、僕が見込んだ相手だ。",en:"I-it was flawless. Naturally — I chose you, after all."},
-        {who:"earl",say:"…Don't laugh. Fine! I like you! There, I said it! DON'T make me repeat it."},
-        {who:"n",say:"💘 The Arrogant Earl has (very loudly) fallen for you."}
-      ],
-      friend: [
-        {scene:"ballroom"},
-        {who:"earl",say:"Passable. Barely. For a commoner-taught apprentice."},
-        {who:"earl",say:"…You may sit at my table. Sometimes. If you insist."},
-        {who:"n",say:"🤝 The Earl grudgingly declares you his 'acquaintance'. (He means friend.)"}
-      ],
-      fail: [
-        {scene:"night"},
-        {who:"earl",say:"Hmph. I expected better. My house does not associate with sloppy spellwork."},
-        {who:"earl",say:"…Come back when you can keep up with me. I'll be waiting. N-not that I'll be waiting!"},
-        {who:"n",say:"💔 The Earl storms off. (He will grant you one more chance. Obviously.)"}
+  episodes: [
+    {
+      id: "earl_ep1",
+      title: "The Rival's Salon",
+      summary: "A battle of pride at the salon—and an unexpected slip about last week's carriage ride.",
+      nodes: [
+        { scene: "ballroom" },
+        { who: "n", say: "Earl Cassius pointedly avoids looking at you for ten straight minutes—while glaring whenever anyone else talks to you." },
+        { who: "earl", say: "な、なんだ、その顔は。", en: "W-what's with that look?" },
+        { quiz: { form: "nai", word: "みる", jp: "き、君なんか＿＿！", en: "I-I'm not looking at you or anything! (見る → plain negative)" } },
+        { quiz: { form: "imp", word: "まつ", jp: "おい、どこへ行く。＿＿！", en: "Hey, where are you going? Wait! (待つ → imperative)" } },
+        {
+          choice: {
+            prompt: "Cassius's ears are bright red. How do you respond?",
+            en: "Tease him or play along politely?",
+            options: [
+              {
+                text: "もしかして、心配してくれたの？",
+                en: "Wait, were you worried about me?",
+                affection: 2,
+                flag: "earl_teased",
+                reaction: [
+                  { who: "earl", say: "ち、違う！ただ僕の名前に傷がつくと困るだけだ！", en: "N-no! It's just troublesome if my house name gets tarnished!" }
+                ]
+              },
+              {
+                text: "はい、お待たせしました。",
+                en: "Yes, sorry to keep you waiting.",
+                affection: 1,
+                reaction: [
+                  { who: "earl", say: "ふん。分かればいいんだ。", en: "Hmph. As long as you understand." }
+                ]
+              }
+            ]
+          }
+        },
+        { scene: "garden" },
+        { quiz: { form: "apneg", word: "たのしい", jp: "あの旅は、べつに＿＿…！", en: "That trip wasn't even fun…! (楽しい → past negative)" } }
+      ]
+    },
+    {
+      id: "earl_ep2",
+      title: "The Forged Ledger",
+      summary: "Someone frames Cassius's house for treason, and his pride makes him push you away.",
+      nodes: [
+        { scene: "study" },
+        {
+          ifFlag: {
+            flag: "earl_teased",
+            then: [
+              { who: "earl", say: "笑うなよ…今日ばかりは、冗談を言っている場合じゃないんだ。", en: "Don't laugh… today of all days is no time for jokes." }
+            ],
+            else: [
+              { who: "earl", say: "なぜここに来た。僕の家の問題に君は関係ない。", en: "Why did you come here? My house's trouble is none of your business." }
+            ]
+          }
+        },
+        { who: "n", say: "Forged tax seals lie scattered across his desk. If the council sees them at dawn, his family loses everything." },
+        { quiz: { form: "aadv", word: "はやい", jp: "＿＿真実を見つけないと！", en: "We have to find the truth fast! (早い → adverb)" } },
+        { spell: 0 },
+        {
+          choice: {
+            prompt: "Cassius tells you to leave before you're dragged into his scandal.",
+            en: "Walk out or stand your ground?",
+            options: [
+              {
+                text: "断る！私は君の味方だよ。",
+                en: "I refuse! I am on your side.",
+                affection: 2,
+                flag: "earl_stayed",
+                reaction: [
+                  { who: "earl", say: "…バカだな、君は。本当に、救いようがないくらい優しい。", en: "…You're an idiot. Truly, hopelessly kind." }
+                ]
+              },
+              {
+                text: "外から証拠を集めてくる。",
+                en: "I'll gather proof from outside.",
+                affection: 1,
+                reaction: [
+                  { who: "earl", say: "…頼んだぞ。決して無理はするな。", en: "…I'm counting on you. Don't do anything reckless." }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      id: "earl_ep3",
+      title: "Pride Undone",
+      summary: "In the storm of the council hall, Cassius finally drops his facade to defend you.",
+      nodes: [
+        { scene: "storm" },
+        {
+          ifFlag: {
+            flag: "earl_stayed",
+            then: [
+              { who: "earl", say: "あの夜、君が離れないでくれたから、僕はまだ戦える！", en: "Because you didn't leave me that night, I can still fight!" }
+            ],
+            else: [
+              { who: "earl", say: "君が運んでくれた証拠で、ようやく反撃できる！", en: "With the proof you brought, we can finally strike back!" }
+            ]
+          }
+        },
+        { quiz: { form: "masen", word: "まける", jp: "こんな嘘には絶対に＿＿！", en: "I will never lose to a lie like this! (負ける → polite negative)" } },
+        { spell: 1 },
+        { scene: "rose" },
+        { who: "earl", say: "…笑うな。いいか、好きだ！それだけだ、二度と言わせるな！", en: "…Don't laugh. Listen, I like you! There, I said it—don't make me repeat it!" },
+        { quiz: { form: "temiru", word: "つたえる", jp: "素直な気持ちを一度＿＿。", en: "Let me try conveying my honest feelings once. (伝える → try doing)" } }
       ]
     }
-  }
+  ]
 };

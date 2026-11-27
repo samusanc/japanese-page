@@ -46,7 +46,8 @@
  * @property {string} icon      Emoji fallback when the sprite is missing
  * @property {string[]} forms   Grammar form ids this route features
  * @property {Array<{jp:string, en:string}>} yells   Scold lines on mistakes
- * @property {RouteScript} route
+ * @property {RouteScript} [route]
+ * @property {EpisodeDefinition[]} [episodes]
  */
 
 /**
@@ -86,16 +87,26 @@
  */
 
 /**
+ * @typedef {Object} EpisodeDefinition
+ * @property {string} id
+ * @property {string} title
+ * @property {string} summary
+ * @property {SceneNode[]} nodes
+ */
+
+/**
  * Discriminated union — exactly one discriminant key per node.
  * New node kinds: add a typedef line here, a handler via registerNode() in
  * src/modules/otome/route.js, and a case in content/validate.js NODE_KINDS.
  *
- * @typedef {SceneChangeNode|SayNode|QuizNode|SpellNode|SfxNode|MusicNode} SceneNode
+ * @typedef {SceneChangeNode|SayNode|QuizNode|SpellNode|ChoiceNode|IfFlagNode|SfxNode|MusicNode} SceneNode
  *
  * @typedef {{scene:string}} SceneChangeNode   Full scene swap (bg + audio + filter + particles)
  * @typedef {{who?:string, say:string, en?:string}} SayNode   who: char id | "teacher" | "you" | "n" (narrator, default)
  * @typedef {{quiz:{form:string, word:string, jp:string, en:string}}} QuizNode   jp contains ＿＿; word = kana reading in VERBS/ADJS
  * @typedef {{spell:number}} SpellNode          Index into today's route kanji
+ * @typedef {{choice:{prompt:string, en?:string, options:Array<{text:string, en?:string, affection?:number, flag?:string, reaction?:SceneNode[]}>}}} ChoiceNode
+ * @typedef {{ifFlag:{flag:string, then:SceneNode[], else?:SceneNode[]}}} IfFlagNode
  * @typedef {{sfx:string}} SfxNode              One-shot sound (id in otome/audio.js SFX)
  * @typedef {{music:?string}} MusicNode         Imperative mid-scene sting; null stops. Prefer scene audio.
  */

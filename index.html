@@ -14,11 +14,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>
-  // Eruda mobile debug console — loaded by default for mobile debugging
-  var _eruda = document.createElement('script');
-  _eruda.src = 'https://cdn.jsdelivr.net/npm/eruda';
-  _eruda.onload = function () { eruda.init(); };
-  document.head.appendChild(_eruda);
+  // Eruda mobile debug console — only loaded when opened with ?debug=1
+  if (new URLSearchParams(window.location.search).has('debug')) {
+    var _eruda = document.createElement('script');
+    _eruda.src = 'https://cdn.jsdelivr.net/npm/eruda';
+    _eruda.onload = function () { eruda.init(); };
+    document.head.appendChild(_eruda);
+  }
 </script>
 <title>活用! Katsuyo — Daily Japanese Battles</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -51,7 +53,7 @@
     <button class="tab" data-s="learn"><span class="kj">学</span><span class="en">Learn</span></button>
     <button class="tab" data-s="group"><span class="kj">友</span><span class="en">Squad</span></button>
     <button class="tab" data-s="cards"><span class="kj">札</span><span class="en">Cards</span></button>
-    <button class="tab" data-s="maker"><span class="kj">作</span><span class="en">Maker</span></button>
+    <button class="tab" data-s="maker" style="display:none;"><span class="kj">作</span><span class="en">Maker</span></button>
   </nav>
 </div>
 

@@ -8,7 +8,7 @@
  */
 
 /** Node kinds and their expected payloads — extend alongside types.js + registerNode(). */
-const NODE_KINDS = ["scene", "say", "quiz", "spell", "sfx", "music", "bg"];
+const NODE_KINDS = ["scene", "say", "quiz", "spell", "choice", "ifFlag", "sfx", "music", "bg"];
 
 const SPECIALS = new Set(["dict", "aplain"]);
 
@@ -69,6 +69,26 @@ export function validateContent(content, deps) {
       if (kind === "spell" && (typeof n.spell !== "number" || n.spell < 0)) {
         errors.push(`${at}: spell index must be a non-negative number`);
       }
+      if (kind === "choice") {
+        const ch = n.choice;
+        if (!ch || !ch.prompt || !Array.isArray(ch.options) || !ch.options.length) {
+          errors.push(`${at}.choice: requires prompt and non-empty options[]`);
+        } else {
+          ch.options.forEach((op, oi) => {
+            if (!op.text) errors.push(`${at}.choice.options[${oi}]: missing text`);
+            if (op.reaction) checkNodes(op.reaction, `${at}.choice.options[${oi}].reaction`);
+          });
+        }
+      }
+      if (kind === "ifFlag") {
+        const iff = n.ifFlag;
+        if (!iff || !iff.flag || !Array.isArray(iff.then)) {
+          errors.push(`${at}.ifFlag: requires flag and then[]`);
+        } else {
+          checkNodes(iff.then, `${at}.ifFlag.then`);
+          if (iff.else) checkNodes(iff.else, `${at}.ifFlag.else`);
+        }
+      }
       if (kind === "quiz") {
         const q = n.quiz;
         if (!q.jp || !q.jp.includes("＿＿")) errors.push(`${at}.quiz: jp must contain the ＿＿ blank`);
@@ -94,8 +114,11 @@ export function validateContent(content, deps) {
     if (charIds.has(c.id)) errors.push(`${at}: duplicate character id`);
     charIds.add(c.id);
     whoIds.add(c.id);
-    for (const f of ["persona", "voice", "sprites", "colors", "route"]) {
+    for (const f of ["persona", "voice", "sprites", "colors"]) {
       if (!c[f]) errors.push(`${at}: missing required field "${f}"`);
+    }
+    if (!c.route && (!Array.isArray(c.episodes) || !c.episodes.length)) {
+      errors.push(`${at}: needs either route or episodes[]`);
     }
     if (c.persona) for (const f of ["name", "title", "tagline"]) {
       if (!c.persona[f]) errors.push(`${at}.persona: missing "${f}"`);
@@ -113,6 +136,12 @@ export function validateContent(content, deps) {
   // second pass now that all character ids are known speakers
   characters.forEach(c => {
     const at = `characters[${c.id}]`;
+    if (Array.isArray(c.episodes)) {
+      c.episodes.forEach((ep, ei) => {
+        if (!ep.id || !ep.title) errors.push(`${at}.episodes[${ei}]: missing id or title`);
+        checkNodes(ep.nodes, `${at}.episodes[${ei}].nodes`);
+      });
+    }
     if (!c.route) return;
     checkNodes(c.route.intro, `${at}.route.intro`);
     checkNodes(c.route.trouble, `${at}.route.trouble`);

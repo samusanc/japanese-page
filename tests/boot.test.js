@@ -56,9 +56,12 @@ describe('app boot', () => {
     expect(document.querySelectorAll('#learnList .learn-card').length).toBeGreaterThan(10);
   });
 
-  it('builds the practice form chips', () => {
+  it('builds the practice form chips and unified SRS card', () => {
     expect(document.querySelectorAll('#chipsVerb .chip').length).toBeGreaterThan(5);
     expect(document.querySelectorAll('#chipsAdj .chip').length).toBeGreaterThan(2);
+    expect(document.querySelector('#btnSrsReview')).not.toBeNull();
+    expect(document.querySelector('#btnPractice')).not.toBeNull();
+    expect(document.querySelector('#homeSrsSummary').textContent).toContain('Core SRS:');
   });
 
   it('navigates between screens via showScreen', async () => {
@@ -81,7 +84,7 @@ describe('app boot', () => {
     expect(document.querySelector('#s-cards').classList.contains('on')).toBe(true);
     expect(document.querySelector('#cdStart').classList.contains('on')).toBe(true);
     expect(document.querySelector('#cdHostName').textContent).not.toBe('');
-    expect(document.querySelectorAll('#cdDecks .cd-deck-btn').length).toBe(6);
+    expect(document.querySelectorAll('#cdDecks .cd-deck-btn').length).toBe(7);
     // the dealer is dressed: portrait + name plate + backdrop
     expect(document.querySelector('#cdDealerImg').getAttribute('src')).toContain('sprites/');
     expect(document.querySelector('#cdDealerPlate').textContent).not.toBe('');

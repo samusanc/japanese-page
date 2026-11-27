@@ -9,6 +9,7 @@ import { ctx, vnCheck, vnTap } from './context.js';
 import { CHAR } from '@content/otome/index.js';
 import { vnSpriteSet, updHud, vnYell, particleBurst } from './stage.js';
 import { srsBump } from './srs.js';
+import { recordReview } from '@core/srs.js';
 import { QUIZ_POINTS } from './constants.js';
 
 export function findWord(r) {
@@ -109,6 +110,10 @@ export async function vnQuiz(q) {
   jpEl.innerHTML = escapeHtml(q.jp).replace("＿＿", `<span class="blank" style="color:${right ? "var(--matcha)" : "var(--shu)"};border-color:currentColor;">${escapeHtml(correct)}</span>`) + `<span class="en">${escapeHtml(q.en)}</span>`;
   speak(q.jp.replace("＿＿", correct), (q.who && CHAR[q.who]?.voice) || vn.ch.voice);
   srsBump("fsrs", q.form, right);
+  recordReview(`conj:${item.id || item.r}:${q.form}`, right ? "good" : "again");
+  if (vn.learned) {
+    vn.learned.words.push({ k: item.k, r: item.r, form: q.form, ans: correct, right });
+  }
 
   if (right) {
     vn.gPts += QUIZ_POINTS;

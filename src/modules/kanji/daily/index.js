@@ -131,6 +131,7 @@ function nextKanji() {
       let pts = 0;
       if (!state.KG.revealed) {
         pts = requeue ? Math.max(10, 50 - 10 * sum.totalMistakes) : Math.max(20, 100 - 12 * sum.totalMistakes);
+        if (sum.totalMistakes <= 2) setKprog(k.c, { rc: true }, sum.totalMistakes);
       }
       state.KG.score += pts;
       state.KG.done.push({ c: k.c, m: k.m, mistakes: sum.totalMistakes, pts, revealed: state.KG.revealed, requeue });

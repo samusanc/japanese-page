@@ -12,7 +12,7 @@ import './styles/game-overlay.css';
 
 import { state } from '@core/state.js';
 import { LS } from '@core/storage.js';
-import { initSettings } from '@core/settings.js';
+import { initSettings, isDebugQuery } from '@core/settings.js';
 import { initTabs } from '@core/screens.js';
 import { loadDayRec } from '@core/daily.js';
 import { beInit, beSaveProfile } from '@core/backend.js';
@@ -32,7 +32,6 @@ import * as home from '@modules/home/index.js';
 import * as squad from '@modules/squad/index.js';
 import * as learn from '@modules/learn/index.js';
 import * as practice from '@modules/practice/index.js';
-import * as maker from '@modules/maker/index.js';
 
 (async function boot() {
   // Dev-only: validate all game content and fail loudly on broken refs.
@@ -69,7 +68,12 @@ import * as maker from '@modules/maker/index.js';
   squad.init();
   learn.init();
   practice.init();
-  maker.init();
+  if (isDebugQuery) {
+    const makerTab = document.querySelector('.tab[data-s="maker"]');
+    if (makerTab) makerTab.style.display = '';
+    const maker = await import('@modules/maker/index.js');
+    maker.init();
+  }
   initPwa();
 
   state.profile = LS.get("profile");
